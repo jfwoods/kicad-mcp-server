@@ -372,6 +372,16 @@ class TestDeleteLabelTextBased:
         shutil.copy(EMPTY_SCH, sch)
         assert not self.WireManager.delete_label(sch, "NONEXISTENT")
 
+    def test_delete_global_label(self, tmp_path):
+        sch = tmp_path / "test.kicad_sch"
+        shutil.copy(EMPTY_SCH, sch)
+        self.WireManager.add_label(sch, "GND", [50.8, 50.8], label_type="global_label")
+        assert "(global_label" in sch.read_text(encoding="utf-8")
+        assert self.WireManager.delete_label(sch, "GND")
+        content = sch.read_text(encoding="utf-8")
+        sexpdata.loads(content)
+        assert "(global_label" not in content
+
 
 # ---------------------------------------------------------------------------
 # Critical regression: add component -> add wire must not corrupt

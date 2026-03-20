@@ -64,9 +64,6 @@ def run_schematic_erc(schematic_path: Path) -> dict:
         # --- Check 3: Floating nets (labels with no wire) ---
         _check_floating_nets(labels, wires, warnings)
 
-        # --- Check 4: Missing power connections ---
-        _check_missing_power(placed_symbols, lib_symbols, labels, warnings)
-
         return {
             "success": True,
             "error_count": len(errors),
@@ -141,7 +138,6 @@ def _extract_placed_symbols(sch_data) -> List[dict]:
 def _extract_wires(sch_data) -> List[dict]:
     """Extract wire segments with start/end points."""
     wires = []
-    xy_pattern = re.compile(r"xy")  # used for tag matching below
 
     for item in sch_data:
         if not (isinstance(item, list) and item and item[0] == Symbol("wire")):
@@ -318,13 +314,6 @@ def _check_unconnected_pins(
                 _points_match(pin_pt, cp) for cp in connected_points
             )
             if not connected:
-                # Check no-connect flags separately (exact match)
-                has_no_connect = any(
-                    _points_match(pin_pt, nc) for nc in no_connects
-                )
-                if has_no_connect:
-                    continue
-
                 if pin["type"] in ("power_in", "power_out", "input"):
                     errors.append({
                         "type": "unconnected_pin",
@@ -375,29 +364,3 @@ def _check_floating_nets(labels, wires, warnings):
                     f"is not connected to any wire"
                 ),
             })
-
-
-def _check_missing_power(placed_symbols, lib_symbols, labels, warnings):
-    """Warn if common power nets (VCC, GND, etc.) have no labels."""
-    # Collect all net names
-    net_names = set(lbl["text"] for lbl in labels)
-
-    # Check if any symbol has power pins
-    has_power_pins = False
-    for sym in placed_symbols:
-        pin_positions = _get_pin_positions(sym, lib_symbols)
-        for pin in pin_positions:
-            if pin["type"] in ("power_in", "power_out"):
-                has_power_pins = True
-                break
-        if has_power_pins:
-            break
-
-    if has_power_pins:
-        # Check for at least one power-related net label
-        power_keywords = {"VCC", "VDD", "V+", "3V3", "3.3V", "5V", "12V",
-                          "GND", "VSS", "V-", "VGND", "AGND", "DGND"}
-        has_power_net = bool(net_names & power_keywords)
-        if not has_power_net and net_names:
-            # Only warn if there ARE labels but none are power-related
-            pass  # Don't warn — the user may use different naming conventions

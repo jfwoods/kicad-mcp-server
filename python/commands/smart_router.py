@@ -89,7 +89,7 @@ def _line_hits_obstacle(
         max(x1, x2) + 0.01, max(y1, y2) + 0.01,
     )
 
-    for ref, bbox in layout._components.items():
+    for ref, bbox in layout.get_all_bboxes().items():
         if bbox.expanded(margin).overlaps(line_bbox):
             return True
     return False
@@ -104,7 +104,7 @@ def _build_obstacle_grid(
     """Convert component bounding boxes into a set of blocked grid cells."""
     obstacles: Set[Tuple[int, int]] = set()
 
-    for ref, bbox in layout._components.items():
+    for ref, bbox in layout.get_all_bboxes().items():
         exp = bbox.expanded(margin)
         # Convert to grid coordinates
         gx_min = int(math.floor(exp.min_x / GRID)) - 1

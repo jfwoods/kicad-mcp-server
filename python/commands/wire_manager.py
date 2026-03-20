@@ -12,42 +12,9 @@ import logging
 from pathlib import Path
 from typing import List, Optional
 
-from commands.grid_utils import snap_to_grid
+from commands.grid_utils import snap_to_grid, fmt_coord as _fmt, find_balanced_end as _find_balanced_end
 
 logger = logging.getLogger("kicad_interface")
-
-
-def _fmt(val) -> str:
-    """Format a number for KiCad S-expression output.
-
-    Integers and float values equal to integers are rendered without decimal point.
-    """
-    if isinstance(val, float) and val == int(val):
-        return str(int(val))
-    return str(val)
-
-
-def _find_balanced_end(content: str, start: int) -> Optional[int]:
-    """Return the past-the-end position of the balanced block starting at *start*.
-
-    Handles parentheses inside quoted strings correctly.
-    """
-    depth = 0
-    in_string = False
-    i = start
-    while i < len(content):
-        ch = content[i]
-        if ch == '"' and (i == start or content[i - 1] != '\\'):
-            in_string = not in_string
-        elif not in_string:
-            if ch == '(':
-                depth += 1
-            elif ch == ')':
-                depth -= 1
-                if depth == 0:
-                    return i + 1
-        i += 1
-    return None
 
 
 def _remove_block_from_text(content: str, block_start: int, block_end: int) -> str:
@@ -437,6 +404,7 @@ class WireManager:
         """
         Delete a net label from the schematic by name (and optionally position).
 
+        Matches all label types: label, global_label, hierarchical_label.
         Uses text-based search and removal to preserve file formatting.
 
         Args:
@@ -453,10 +421,16 @@ class WireManager:
                 content = f.read()
 
             at_pattern = re.compile(r'\(at\s+([\d\.\-eE]+)\s+([\d\.\-eE]+)')
+            label_types = ('(label ', '(global_label ', '(hierarchical_label ')
 
             pos = 0
             while True:
-                idx = content.find('(label ', pos)
+                # Find the nearest label of any type
+                idx = -1
+                for lt in label_types:
+                    found = content.find(lt, pos)
+                    if found != -1 and (idx == -1 or found < idx):
+                        idx = found
                 if idx == -1:
                     break
 
@@ -467,8 +441,11 @@ class WireManager:
 
                 block_text = content[idx:block_end]
 
-                # Extract label text: (label "TEXT" ...)
-                label_match = re.match(r'\(label\s+"([^"]*)"', block_text)
+                # Extract label text: (label "TEXT" ...) or (global_label "TEXT" ...) etc.
+                label_match = re.match(
+                    r'\((?:label|global_label|hierarchical_label)\s+"([^"]*)"',
+                    block_text,
+                )
                 if not label_match or label_match.group(1) != net_name:
                     pos = block_end
                     continue

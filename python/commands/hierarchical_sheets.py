@@ -37,7 +37,7 @@ import shutil
 from pathlib import Path
 from typing import List, Optional
 
-from commands.grid_utils import snap_to_grid
+from commands.grid_utils import snap_to_grid, fmt_coord as _fmt, find_balanced_end as _find_balanced_end
 
 logger = logging.getLogger("kicad_interface")
 
@@ -57,13 +57,6 @@ _SUBSHEET_TEMPLATE = """\
   )
 )
 """
-
-
-def _fmt(val) -> str:
-    """Format a number for KiCad S-expression output."""
-    if isinstance(val, float) and val == int(val):
-        return str(int(val))
-    return str(val)
 
 
 def create_hierarchical_sheet(
@@ -319,23 +312,3 @@ def _find_sheet_block(content: str, sheet_name: str) -> Optional[int]:
             return idx
 
         pos = end
-
-
-def _find_balanced_end(content: str, start: int) -> Optional[int]:
-    """Find past-the-end position of a balanced parenthesized block."""
-    depth = 0
-    in_string = False
-    i = start
-    while i < len(content):
-        ch = content[i]
-        if ch == '"' and (i == start or content[i - 1] != '\\'):
-            in_string = not in_string
-        elif not in_string:
-            if ch == '(':
-                depth += 1
-            elif ch == ')':
-                depth -= 1
-                if depth == 0:
-                    return i + 1
-        i += 1
-    return None

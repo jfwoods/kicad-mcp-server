@@ -243,6 +243,10 @@ class SchematicLayout:
         """Return the bounding box of a placed component, or None."""
         return self._components.get(reference)
 
+    def get_all_bboxes(self) -> Dict[str, BoundingBox]:
+        """Return a dict of all component bounding boxes (ref -> BoundingBox)."""
+        return dict(self._components)
+
     def get_component_position(self, reference: str) -> Optional[Tuple[float, float]]:
         """Return the placement (x, y) of a component, or None."""
         return self._positions.get(reference)
